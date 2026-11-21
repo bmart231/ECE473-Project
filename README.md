@@ -34,7 +34,8 @@ decisions: `ProgressLog.md`.
 - **First market test:** 2025 Finals Game 6, model vs Kalshi. They track closely
   (average gap about 3 cents), but the model trusts leads more than the market
   does.
-- **799-game comparison** (Apr 2025 to Jan 2026, `notebooks/kalshi_comparison.pdf`):
+- **799-game comparison** (Apr 2025 to Jan 2026,
+  `notebooks/kalshi_comparison.pdf`):
   - The model predicts the winner **no better than Kalshi** (log loss +0.0003 ±
     0.0037), so any profit has to come from the spread.
   - Starting from **Elo is worse** than starting from Kalshi's pregame price.
@@ -42,8 +43,9 @@ decisions: `ProgressLog.md`.
     19.64, and is better calibrated.
 - **Lead-lag** (150 games, 8,105 scoring plays, `notebooks/lead_lag.pdf`; method
   in `LeadLag_Plan.md`):
-  - Kalshi reacts **after** the NBA feed's play timestamp, not before: 20% of the
-    move is done by the timestamp, half by +3.1 s, and trading peaks at +1 s.
+  - Kalshi reacts **after** the NBA feed's play timestamp, not before: 20% of
+    the move is done by the timestamp, half by +3.1 s, and trading peaks at +1
+    s.
   - The market reacts fastest in Q4 (half by +2.2 s) and moves about half as
     much as the model's jump.
 
@@ -96,3 +98,5 @@ uv run python src/feed_delay.py                # during live games; then add --s
   after every score.
 - **Backtest:** simulate fills and PnL against a market maker that follows the
   mid, then test once on the held-out Feb-Jun 2026 games.
+
+uv run python src/backtest_batch.py --download run this in the morning
