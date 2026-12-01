@@ -75,19 +75,23 @@ def settings(delays: tuple[float, ...] = bt.DELAYS) -> list[tuple[dict, Params]]
 
 
 def run_one(plays: pd.DataFrame, trades: pd.DataFrame, home_won: int,
-            grid: list[tuple[dict, Params]], rules: tuple[str, ...] = bt.RULES) -> pd.DataFrame:
-    """One game under every setting and fill rule: labels plus backtest.score's columns."""
+            grid: list[tuple[dict, Params]], rules: tuple[str, ...] = bt.RULES,
+            detail: bool = False) -> pd.DataFrame:
+    """One game under every setting and fill rule: labels plus backtest.score's columns
+    (with detail, also backtest.breakdown's and close)."""
     return pd.DataFrame([{**labels, "rule": rule,
-                          **bt.run_game(plays, trades, home_won, params, labels["delay"], rule)}
+                          **bt.run_game(plays, trades, home_won, params, labels["delay"], rule,
+                                        detail)}
                          for labels, params in grid for rule in rules])
 
 
 def collect(games: pd.DataFrame, folder: Path, grid: list[tuple[dict, Params]],
-            rules: tuple[str, ...] = bt.RULES) -> tuple[pd.DataFrame, pd.DataFrame]:
+            rules: tuple[str, ...] = bt.RULES, detail: bool = False
+            ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """run_one for every game cached in folder (never downloads) -> (results, failed games)."""
     def load_one(row: dict, _allowed: bool) -> pd.DataFrame:
         plays, trades = ll.load_game(row["game_id"], row["ticker"], allowed=False, folder=folder)
-        return run_one(plays, trades, int(row["home_won"]), grid, rules).assign(
+        return run_one(plays, trades, int(row["home_won"]), grid, rules, detail).assign(
             game_id=row["game_id"], date=row["date"])
 
     tables, failures = downloads.for_each_game(games, load_one)

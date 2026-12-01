@@ -14,6 +14,7 @@ it is our fill, at our price (simulate). Prices are in cents, like quoting.py.
 
 import argparse
 import math
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -29,6 +30,8 @@ MARKOUT_SECS = 60               # how long after a fill we judge it
 DELAYS = (0.0, 3.0, 12.9)       # feed delays: ideal, paid low-latency feed, measured free feed
 RULES = ("strict", "touch")     # fills: only prints through our price / also prints at it
 BASELINE = Params(w=0, b=0, cooldown=0)  # plain mid-quoting: market only, 1c fixed, no guard
+SEGMENTS = ("q1", "q2", "q3", "q4", "ot")  # results by quarter; every overtime period is "ot"
+CLUTCH_SECS, CLUTCH_MARGIN = 300, 5        # close game: NBA "clutch" (last 5 min, within 5)
 FILL_COLUMNS = {"second": "int64", "side": "int64", "price": "float64",  # side +1 = we bought
                 "contracts": "float64", "fee": "float64"}
 
@@ -65,7 +68,8 @@ def game_seconds(plays: pd.DataFrame, trades: pd.DataFrame, delay: float, params
     """One row per second from the first play to the last: what the bot knows then.
 
     Columns: time, period, margin, secs_left, p_market, since_jump, p_model. The model's
-    pregame prior is the market's price at tip-off.
+    pregame prior is the market's price at tip-off. The guard uses params.jump; the model
+    is stale after a move of params.stale_jump (default the same), younger than the delay.
     """
     start = plays["time"].min().floor("s")
     n = int((plays["time"].max() - start).total_seconds()) + 1
@@ -74,9 +78,11 @@ def game_seconds(plays: pd.DataFrame, trades: pd.DataFrame, delay: float, params
         raise ValueError("no Kalshi trade before tip-off")
     feed = feed_as_of(plays, start, n, delay)
     since = seconds_since_jump(p_market, params)
+    since_move = since if params.stale_jump is None else seconds_since_jump(
+        p_market, replace(params, jump=params.stale_jump))
     p_model = 100 * stern.stern_p(feed["margin"], feed["secs_left"], p_market[0] / 100, params.sigma)
     return feed.assign(time=_grid(start, n), p_market=p_market, since_jump=since,
-                       p_model=np.where(since < delay, np.nan, p_model))
+                       p_model=np.where(since_move < delay, np.nan, p_model))
 
 
 def matched(q: Quote, cents: np.ndarray, contracts: np.ndarray, taker_buys: np.ndarray,
@@ -160,10 +166,11 @@ def quote_path(frame: pd.DataFrame, fills: pd.DataFrame, params: Params) -> pd.D
     return pd.DataFrame(path, columns=["bid", "ask"], dtype=float).assign(position=before)
 
 
-def score(fills: pd.DataFrame, p_market: np.ndarray, home_won: int) -> dict:
-    """One game's result. Money in dollars (marked to p_market each second, settled at the
-    end); markout in cents per contract, against the price MARKOUT_SECS later (or the
-    settlement, if the game ends first)."""
+def _marks(fills: pd.DataFrame, p_market: np.ndarray, home_won: int
+           ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(value, markout_x, position) in cents. value: 0 before the game, then cash + position
+    marked to p_market after each second, then settled (n + 2 entries). markout_x: each fill's
+    markout times its size, against the price MARKOUT_SECS later or the settlement."""
     n, settle = len(p_market), 100.0 * home_won
     second, side, price, size, fee = (fills[c].to_numpy() for c in FILL_COLUMNS)
     position, cash = np.zeros(n), np.zeros(n)
@@ -172,22 +179,72 @@ def score(fills: pd.DataFrame, p_market: np.ndarray, home_won: int) -> dict:
     position, cash = position.cumsum(), cash.cumsum()
     value = np.r_[0.0, cash + position * p_market, cash[-1] + position[-1] * settle]
     later = np.where(second + MARKOUT_SECS < n, p_market[np.minimum(second + MARKOUT_SECS, n - 1)], settle)
+    return value, side * (later - price) * size, position
+
+
+def score(fills: pd.DataFrame, p_market: np.ndarray, home_won: int) -> dict:
+    """One game's result. Money in dollars (marked to p_market each second, settled at the
+    end); markout in cents per contract, against the price MARKOUT_SECS later (or the
+    settlement, if the game ends first)."""
+    value, markout_x, position = _marks(fills, p_market, home_won)
+    size = fills["contracts"].to_numpy()
     return {
         "pnl_dollars": float(value[-1]) / 100,
-        "fees_dollars": float(fee.sum()) / 100,
+        "fees_dollars": float(fills["fee"].sum()) / 100,
         "fills": len(fills),
         "contracts": float(size.sum()),
-        "markout_cents": float((side * (later - price) * size).sum() / size.sum()) if len(fills) else math.nan,
+        "markout_cents": float(markout_x.sum() / size.sum()) if len(fills) else math.nan,
         "drawdown_dollars": float((np.maximum.accumulate(value) - value).max()) / 100,
         "peak_position": float(np.abs(position).max()),
     }
 
 
+def segments(period: np.ndarray) -> np.ndarray:
+    """Each second's segment label: q1..q4, and "ot" for every overtime period."""
+    return np.array(SEGMENTS)[np.clip(np.asarray(period, dtype=int), 1, 5) - 1]
+
+
+def breakdown(fills: pd.DataFrame, p_market: np.ndarray, home_won: int, period: np.ndarray
+              ) -> dict:
+    """score's profit, fills and markout split by segment (period = the real period of each
+    second). Profit in a segment is the change in marked value during its seconds, so a
+    position carried into the next quarter counts there; the settlement goes to the last
+    segment. The segments add up to pnl_dollars. Segments not played are NaN."""
+    value, markout_x, _ = _marks(fills, p_market, home_won)
+    seg = segments(period)
+    owner = np.append(seg, seg[-1])           # each second's change, then the settlement's
+    change = np.diff(value)
+    fill_seg = seg[fills["second"].to_numpy()]
+    size = fills["contracts"].to_numpy()
+    parts = {}
+    for s in SEGMENTS:
+        played, mine = (seg == s).any(), fill_seg == s
+        contracts = float(size[mine].sum())
+        parts |= {f"pnl_{s}": float(change[owner == s].sum()) / 100 if played else math.nan,
+                  f"fills_{s}": int(mine.sum()) if played else math.nan,
+                  f"contracts_{s}": contracts if played else math.nan,
+                  f"markout_cents_{s}": float(markout_x[mine].sum()) / contracts if contracts else math.nan}
+    return parts
+
+
+def close_game(plays: pd.DataFrame) -> bool:
+    """The NBA's "clutch" test: within CLUTCH_MARGIN points at some point in the last
+    CLUTCH_SECS of the 4th quarter or in overtime (from the real play-by-play)."""
+    late = plays[(plays["period"] >= 4) & (plays["secs_left"] <= CLUTCH_SECS)]
+    return bool((late["margin"].abs() <= CLUTCH_MARGIN).any())
+
+
 def run_game(plays: pd.DataFrame, trades: pd.DataFrame, home_won: int, params: Params = Params(),
-             delay: float = DELAYS[-1], rule: str = "strict") -> dict:
-    """score() for one game under one setting."""
+             delay: float = DELAYS[-1], rule: str = "strict", detail: bool = False) -> dict:
+    """score() for one game under one setting; with detail, also breakdown() and close."""
     frame = game_seconds(plays, trades, delay, params)
-    return score(simulate(frame, trades, params, rule), frame["p_market"].to_numpy(), home_won)
+    fills = simulate(frame, trades, params, rule)
+    p_market = frame["p_market"].to_numpy()
+    result = score(fills, p_market, home_won)
+    if detail:
+        period = feed_as_of(plays, frame["time"].iloc[0], len(frame), 0)["period"].to_numpy()
+        result |= breakdown(fills, p_market, home_won, period) | {"close": close_game(plays)}
+    return result
 
 
 def main() -> None:
@@ -272,6 +329,15 @@ def test_game_seconds() -> None:
     slide = game_seconds(*_game(SLIDE), delay=12.9, params=Params())
     assert (slide["since_jump"] < 12.9).any()
     assert (slide["p_model"].isna() == (slide["since_jump"] < 12.9)).all()
+
+    # a 2c step is below the 3c guard: the model stays live by default; with stale_jump = 1
+    # it is ignored for `delay` seconds after the step, and the guard's clock is unchanged
+    step = _game([0.50] * 100 + [0.52] * 100)
+    live = game_seconds(*step, delay=12.9, params=Params())
+    stale = game_seconds(*step, delay=12.9, params=Params(stale_jump=1))
+    assert live["p_model"].notna().all() and stale["since_jump"].equals(live["since_jump"])
+    small = seconds_since_jump(stale["p_market"], Params(jump=1))
+    assert (stale["p_model"].isna() == (small < 12.9)).all() and stale["p_model"].isna().sum() == 14  # flagged at 2 s (2 s lookback), then 12.9 s
 
     plays, trades = _game(FLAT)
     no_pregame = trades[trades["time"] > T0 + pd.Timedelta(seconds=5)]
@@ -369,10 +435,47 @@ def test_run_game() -> None:
     plays, trades = _game(FLAT, noise=0.05)
     result = run_game(plays, trades, home_won=1, delay=3)
     assert math.isclose(result["pnl_dollars"], 179.70) and result["peak_position"] == 0
+    # the breakdown is only added when asked; this game is all first quarter, never close
+    detailed = run_game(plays, trades, home_won=1, delay=3, detail=True)
+    assert {k: detailed[k] for k in result} == result and detailed["close"] is False
+    assert math.isclose(detailed["pnl_q1"], 179.70) and detailed["fills_q1"] == detailed["fills"]
+    assert math.isnan(detailed["pnl_q2"]) and math.isnan(detailed["pnl_ot"])
+
+
+def test_breakdown() -> None:
+    # the long position from test_score: bought 10 at 48 (fee 5) in Q1, marked at 50, the
+    # price falls to 40 in Q2 and it settles at 0. Q1 earns 2c x 10 - 5 = $0.15; Q2 loses
+    # 10c x 10 and the settlement 40c x 10 = -$5.00; together score's -$4.85
+    p_market = np.full(200, 50.0)
+    p_market[150:] = 40
+    period = np.r_[np.ones(100, int), np.full(100, 2)]
+    held = fill_table([(10, 1, 48, 10, 5)])
+    parts = breakdown(held, p_market, 0, period)
+    assert math.isclose(parts["pnl_q1"], 0.15) and math.isclose(parts["pnl_q2"], -5.00)
+    assert parts["fills_q1"] == 1 and parts["contracts_q1"] == 10 and parts["markout_cents_q1"] == 2
+    assert parts["fills_q2"] == 0 and math.isnan(parts["markout_cents_q2"])
+    assert all(math.isnan(parts[f"pnl_{s}"]) for s in ("q3", "q4", "ot"))  # not played
+    # the segments always add up to the whole game; every overtime period is "ot"
+    period = np.r_[np.full(50, 4), np.full(100, 5), np.full(50, 6)]
+    trades = fill_table([(10, 1, 48, 10, 5), (60, -1, 55, 10, 5), (170, 1, 41, 5, 3)])
+    parts = breakdown(trades, p_market, 1, period)
+    assert math.isclose(parts["pnl_q4"] + parts["pnl_ot"], score(trades, p_market, 1)["pnl_dollars"])
+    assert parts["fills_ot"] == 2 and math.isnan(parts["pnl_q1"])
+
+
+def test_close_game() -> None:
+    def plays(period, secs_left, margin):
+        return pd.DataFrame({"period": [1, period], "secs_left": [2880.0, secs_left],
+                             "margin": [20, margin]})
+    assert close_game(plays(4, 200, -3))                 # within 5 in the last 5 minutes
+    assert not close_game(plays(4, 200, 12))             # a blowout late
+    assert not close_game(plays(4, 400, 2))              # close, but before the last 5 min
+    assert not close_game(plays(1, 2800, 0))             # tied early only (first row: 20)
+    assert close_game(plays(5, 280, 4))                  # overtime
 
 
 TESTS = [test_market_price, test_feed_as_of, test_game_seconds, test_matched, test_simulate,
-         test_quote_path, test_score, test_run_game]
+         test_quote_path, test_score, test_run_game, test_breakdown, test_close_game]
 
 
 def run_unit_tests() -> None:

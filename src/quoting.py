@@ -40,6 +40,8 @@ class Params:
     edge: float = 3.0       # no quotes when the market is below edge or above 100 - edge
     size: int = 10          # contracts per quote
     sigma: float = 22.0     # volatility Kalshi prices at (799-game comparison)
+    stale_jump: float | None = None  # a move this big marks the model stale (None: = jump).
+                            # Set by the caller (backtest.game_seconds), not by quote()
 
 
 @dataclass(frozen=True)
