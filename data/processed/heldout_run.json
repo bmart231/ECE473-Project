@@ -1,0 +1,34 @@
+{
+  "ran_at": "2026-12-01T21:00:54",
+  "games": 580,
+  "failed": 2,
+  "failures": {
+    "ValueError: no Kalshi trade before tip-off": 2
+  },
+  "locked_params": {
+    "w": 0.4,
+    "a": 0.5,
+    "b": 0.6,
+    "h_min": 1.0,
+    "q_max": 100,
+    "jump": 2.0,
+    "lookback": 2,
+    "cooldown": 15.0,
+    "edge": 3.0,
+    "size": 10,
+    "sigma": 22.0,
+    "stale_jump": null
+  },
+  "locked_file": "C:\\Users\\Bryan Martinez\\ECE473-Project\\data\\processed\\tuned_params.json",
+  "locked_sha256": "d00be1bcd3b6b97ea81f07e6c8e50f30f860ef26aa4054f003afcf67cb293008",
+  "h3": {
+    "games": 580,
+    "pnl": -2.2190813793103445,
+    "pnl_ci95": 0.970029903463626,
+    "vs_baseline": 46.443748965517244,
+    "vs_baseline_ci95": 4.757043470078634,
+    "low": 41.68670549543861,
+    "high": 51.20079243559588,
+    "supported": true
+  }
+}
