@@ -351,6 +351,47 @@ def floor_chart(tuning: pd.DataFrame, locked: str) -> Figure:
     return fig
 
 
+TREND_COLORS = {"against the trend": "#1757ac", "with the trend": "#84b9f3",  # tuned-rule blues
+                "no trend": "#c8c8c8"}
+
+
+def trend_chart(fills: pd.DataFrame) -> Figure:
+    """Fig 8 (exploratory, fill_anatomy.py): the tuned rule's profit per game split by whether
+    each fill went against or with the price's previous 2-minute move, close vs lopsided games,
+    training and held-out side by side."""
+    import fill_anatomy as fa
+
+    kinds = ["close", "lopsided"]
+    trends = list(TREND_COLORS)
+    with plt.rc_context(RC):
+        fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharey=True)
+        for ax, name in zip(axes, ["training", "held-out"]):
+            part = fills[fills["games"] == name]
+            table = fa.per_game(part.assign(trend=fa.trend_label(part)), ["trend"])["profit_dollars"]
+            games = part.groupby("close")["game_id"].nunique()
+            x = np.arange(len(kinds))
+            width = 0.26
+            for k, trend in enumerate(trends):
+                values = [table.get((kind, trend), 0.0) for kind in kinds]
+                pos = x + (k - 1) * (width + 0.02)
+                ax.bar(pos, values, width, color=TREND_COLORS[trend], label=f"fills {trend}"
+                       if trend != "no trend" else "fills with no trend", zorder=2)
+                for p, v in zip(pos, values):
+                    ax.text(p, v + (0.12 if v >= 0 else -0.12), money(v), ha="center",
+                            va="bottom" if v >= 0 else "top", fontsize=9, fontweight="bold")
+            _zero(ax)
+            ax.set_xticks(x, [f"Close games ({games[True]})", f"Lopsided games ({games[False]})"])
+            ax.set_title(f"{name.capitalize()} games", loc="left", fontsize=10.5, color=TEXT2)
+            ax.grid(axis="x", visible=False)
+        axes[0].set_ylabel("tuned rule's profit per game ($)")
+        axes[0].set_ylim(min(axes[0].get_ylim()[0], -3) - 0.4, 2)
+        axes[1].legend(loc="lower left", fontsize=9)
+        _header(fig, "Trading against a trend pays in close games and loses in blowouts",
+                "Exploratory, tuned rule, conservative fills, 12.9 s delay. Trend = the market's "
+                "move over the 2 minutes before each fill (known at the time).")
+    return fig
+
+
 def save(fig: Figure, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
@@ -359,8 +400,8 @@ def save(fig: Figure, path: Path) -> Path:
 
 
 def save_all(results: pd.DataFrame, tuning: pd.DataFrame, locked: str,
-             folder: Path = FIGURE_DIR) -> list[Path]:
-    """Every figure, numbered in report order."""
+             folder: Path = FIGURE_DIR, fills: pd.DataFrame | None = None) -> list[Path]:
+    """Every figure, numbered in report order (8: only with fill_anatomy's fills)."""
     summary = tune.summarize(tuning)
     params = tune.from_row(summary[(summary["setting"] == locked) & (summary["rule"] == "strict")].iloc[0])
     figures = [("1_heldout_headline", headline_chart(results)),
@@ -370,6 +411,8 @@ def save_all(results: pd.DataFrame, tuning: pd.DataFrame, locked: str,
                ("5_close_vs_lopsided", game_type_chart(results)),
                ("6_tuning_knobs", knob_chart(tuning, params)),
                ("7_fill_floor", floor_chart(tuning, locked))]
+    if fills is not None:
+        figures.append(("8_trend_exploratory", trend_chart(fills)))
     return [save(fig, folder / f"{name}.png") for name, fig in figures]
 
 
@@ -425,6 +468,14 @@ def test_charts() -> None:
     for f in figures:
         plt.close(f)
     assert money(-2.219) == "−$2.22" and money(46.4) == "$46.40"
+    # the trend chart, from made-up fills: one per trend in a close and a lopsided game
+    fills = pd.DataFrame({"games": ["training", "training", "held-out", "held-out"],
+                          "game_id": ["a", "b", "c", "d"], "close": [True, False, True, False],
+                          "side": [1.0, -1.0, 1.0, 1.0], "spread_dollars": 1.0,
+                          "inventory_dollars": [1.0, -3.0, 0.5, -2.0], "fee_dollars": 0.1,
+                          "contracts": 10.0, "against_trend": [True, True, False, True],
+                          "with_trend": [False, False, True, False]})
+    plt.close(trend_chart(fills))
 
 
 TESTS = [test_charts]
@@ -439,5 +490,7 @@ def run_unit_tests() -> None:
 if __name__ == "__main__":
     matplotlib.use("Agg")
     run_unit_tests()
-    paths = save_all(*load())
+    import fill_anatomy as fa
+    fills = pd.read_parquet(fa.FILLS_PATH) if fa.FILLS_PATH.exists() else None
+    paths = save_all(*load(), fills=fills)
     print(f"saved {len(paths)} figures to {paths[0].parent}")

@@ -1,5 +1,9 @@
 # Backtest plan (11/16/2026)
 
+> **Status (12/1/2026): all four experiments are done.** Results, and where we departed from
+> this plan, are in "What we actually ran" at the end. Full results:
+> `notebooks/backtest_results.ipynb`; plain-language explanation: `HeldOut_Results.md`.
+
 The goal is to replay past games second by second with `quoting.quote()`, count
 the fills it would have gotten, and score them: profit after fees, markout,
 risk. This answers H3: does the full rule beat plain mid-quoting on held-out
@@ -117,3 +121,33 @@ honest estimate of how the rule does on new games.
 4. **Held-out run:** the chosen settings plus the baseline on Feb–Jun 2026,
    **once.** H3 is supported if the full rule beats the baseline with an
    interval that excludes 0.
+
+## What we actually ran (added 12/1)
+
+| Step | Code | Result |
+| ---- | ---- | ------ |
+| 1–2. One game; the 2×2 with guard on / off | `backtest.py`, `backtest_batch.py` | 792 training games: the original rule beat the baseline by $45.31 ± 3.40 per game, but lost $10.01 per game. Spread width mattered most. |
+| 3. Tuning | `tune.py` | 568 settings, 792 training games. Locked **w = 0.4, B = 0.6, J = 2¢, T = 15 s**: −$0.60 ± 0.84 per game, 15.0 fills per game. Committed in `eb29e98` before the held-out run. |
+| 4. Held-out run (once) | `heldout.py` | 580 of 582 games. Tuned rule minus baseline: **+$46.44 per game, 95% CI [+41.69, +51.20] → H3 supported.** Its own profit: −$2.22 ± 0.97 per game. |
+| Extra: why lopsided games lose | `fill_anatomy.py` | Exploratory, no settings changed. Losses come from fills against the previous 2-minute trend in lopsided games; the same fills are profitable in close games. |
+
+**Where we departed from the plan above (state these in the report):**
+
+- **The B range was widened** to 0.8, 1.0 and 1.5. The plan said to try wider values to
+  look for break-even.
+- **A staleness option was added:** the model marked stale after any 1¢ market move. It
+  replaced "stale after any score change", which would have used scores the bot hasn't
+  received yet.
+- **The pick rule gained a fill floor.** It was decided after a 30-game check and before
+  the full tuning run.
+  - **Why:** under conservative fills, trading less always loses less, and the most
+    profitable settings filled only ~5 times per game.
+  - **Rule used:** the highest mean profit among settings averaging at least 15 fills per
+    game.
+- **Intervals are 1.96 × SD / √games across games, not a bootstrap.** That matches the rest
+  of the backtest. The two agree closely. For the H3 headline: normal [+41.69, +51.20],
+  bootstrap over games (10,000 resamples) [+41.83, +51.28].
+- **The held-out run also included the original rule,** to show whether tuning helped on
+  new games. It added results by quarter and for close vs. lopsided games, fixed before the
+  run.
+- **Overtime:** we kept quoting in OT (decided before the held-out run).

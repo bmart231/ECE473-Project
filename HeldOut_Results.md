@@ -203,15 +203,23 @@ How to read it:
   per game.
 - **Surprise: the locked rule's losses come from lopsided games.** It loses
   $3.57 per lopsided game but nothing in close games.
-  - **Likely reason (not tested yet):** in a lopsided game the price drifts
-    steadily toward 0¢ or 100¢ as one team pulls away. Each basket moves the
-    price only a little, so the rule quotes a narrow spread. Then it keeps
-    getting filled on the losing side of a slow trend that its 2¢ jump guard
-    never notices.
-  - **Next step:** check markout and position over time in lopsided games. If
-    confirmed, this is the main thing a future version should fix, e.g. lean
-    quotes with the recent trend, or stop quoting once one team's chance is very
-    high.
+  - **Why (checked afterwards, exploratory: `src/fill_anatomy.py`, notebook section 7,
+    `figures/results/8_trend_exploratory.png`).** Same locked settings, nothing re-tuned.
+    Each fill's profit splits exactly into the spread earned (our price vs. the market
+    price when we traded), the inventory result (that market price vs. the settlement),
+    and fees. The same pattern shows in training and held-out games:
+    - **Thinner spread:** lopsided games earn 1.9¢ per contract vs 3.4¢ in close
+      games. A basket barely moves the price there, so the rule quotes narrower.
+    - **Bigger inventory losses:** −5.0¢ vs −3.0¢ per contract.
+    - **Most of the loss is from fills against the previous 2-minute trend:** −$2.32
+      of the −$3.57 per game. The *same kind* of fill makes **+$1.15 per game in close
+      games**, where prices tend to bounce back. In blowouts, moves keep going.
+    - **Our first guess was partly wrong.** The losses aren't concentrated near 0¢ or
+      100¢. They're spread across price levels. It's the trend that matters.
+  - **For a future version:** tell the two situations apart during the game (e.g.
+    score margin and time left). A blanket trend filter would give up the close-game
+    profit. Untested; it would need new tuning on training games and a new held-out
+    period.
 
 ## 9. Optimistic fills (the upper bound)
 
@@ -260,4 +268,5 @@ somewhere in between.
 - **Where it matters:** Q4 gives +$25.88 of the $46. Close games: **+$93 per
   game** vs. the baseline.
 - **Open problem:** the remaining losses come from lopsided games (−$3.57 per
-  game).
+  game), mostly from fills against a 2-minute trend. The same fills are profitable
+  in close games (exploratory).

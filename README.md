@@ -4,26 +4,42 @@
 
 ### What we're doing:
 
-We are building a market maker for Kalshi NBA game-winner contracts. Instead of
-quoting around the market price, it quotes around our own live **win**
-probability, which updates after every play. Essentially we are trying to answer
-whether a calibrated basketball model can beat a market maker that just follows
-the market mid, on calibration and on profit.
+We are building a market maker for Kalshi NBA game-winner contracts. We started
+out planning to quote around our own live **win** probability. Testing showed
+two things: our model is no more accurate than Kalshi's price, and our free NBA
+feed is ~13 s behind the market. So the final rule quotes around **Kalshi's
+price**, uses our model as a small nudge, and protects itself from being picked
+off. The question (H3): does it beat a market maker that just follows the market
+mid, on profit after fees, on games it has never seen?
+
+**Result (12/1/2026):** yes. On 580 held-out games it beat plain mid-quoting by
+**$46.44 per game (95% CI $41.69–$51.20)**. But it still loses **$2.22 per game**
+under our conservative fill assumption, so it isn't profitable yet.
+
+**Start here:**
+- `ProjectSummary.md`: the whole project in one document.
+- `notebooks/backtest_results.ipynb` (also `.pdf`): final results and charts.
+- `HeldOut_Results.md`: what every held-out number means.
 
 Full proposal $\rightarrow$ `ECE473_Project.pdf`. Running log of results and
 decisions: `ProgressLog.md`.
 
 ## How it works
 
-1. **Pregame prior:** Elo ratings give each game a starting $\mathbb{P}$(home
-   wins).
+1. **Pregame prior:** Kalshi's own price at tip-off. Elo ratings were tried and
+   did worse.
 2. **Live model:** the Stern (1994) random-walk model turns the score margin and
    the time left into $\mathbb{P}$(home wins). Its one free parameter, $\sigma$,
    sets how much a lead is worth.
-3. **Quoting (still need to do):** center bid and ask on the model, with a
-   spread that widens when the price is likely to move fast.
+3. **Quoting** (`src/quoting.py`, explained in `quoting_rule.md`):
+   - **Center:** quote around Kalshi's price, nudged toward the model.
+   - **Width:** a spread sized to how far one basket would move the price.
+   - **Skew:** lean quotes to unload inventory.
+   - **Jump guard:** pull quotes for 15 s after a sudden price jump.
+4. **Backtest:** replay every second of past games against real Kalshi trades.
+   Tune on training games, then test once on held-out games.
 
-## What we've done so far (updated 11/15/2026)
+## What we've done so far (updated 12/1/2026)
 
 - **Data:** 10 seasons of NBA play-by-play (2015-16 to 2024-25), plus the Kalshi
   and `nba_api` feeds checked on real games.
@@ -48,6 +64,21 @@ decisions: `ProgressLog.md`.
     s.
   - The market reacts fastest in Q4 (half by +2.2 s) and moves about half as
     much as the model's jump.
+- **Live feed delay** (8 games on 11/15, `notebooks/live_lag.pdf`): the free NBA
+  feed delivers a basket a median **12.9 s** after it happens. By then about 95%
+  of Kalshi's move is done, so we redesigned the rule to quote around Kalshi's
+  price.
+- **Backtest, tuning and the held-out test**
+  (`notebooks/backtest_results.ipynb`, `HeldOut_Results.md`):
+  - **Tuning:** 568 settings on 792 training games. Locked w = 0.4, B = 0.6,
+    J = 2¢, T = 15 s: the most profitable setting with at least 15 fills per game.
+  - **Held-out test, run once on 580 games:** the tuned rule beats plain
+    mid-quoting by **$46.44 per game** (H3 supported) but loses $2.22 per game
+    itself. Tuning added $9.83 per game over the original settings on new games.
+  - **Where it helps:** an instant feed would bring it to break-even. Its advantage
+    is concentrated in Q4 and in close games.
+  - **Exploratory:** the remaining losses come from lopsided games, from fills
+    against the price's 2-minute trend.
 
 ## Repo layout
 
@@ -66,11 +97,23 @@ decisions: `ProgressLog.md`.
 | `src/lead_lag_plots.py`             | Charts for the lead-lag study                             |
 | `src/downloads.py`                  | Shared retries, per-game cache and batch download loop    |
 | `src/feed_delay.py`                 | Live logger: when the NBA feed delivers each play         |
+| `src/live_lag.py`                   | Feed delay vs Kalshi's reaction on the live-logged games  |
+| `src/quoting.py`                    | The quoting rule (pure functions, unit-tested)            |
+| `src/backtest.py`                   | Replays one game second by second; fills, profit, markout |
+| `src/backtest_batch.py`             | Backtest over many games; downloads plays and trades      |
+| `src/tune.py`                       | Tunes the rule on training games; locks the pick          |
+| `src/heldout.py`                    | The one-time held-out test (H3); refuses to run twice     |
+| `src/fill_anatomy.py`               | Exploratory: where the tuned rule's losses come from      |
+| `src/results_plots.py`              | Charts for the final results (`figures/results/`)         |
 | `notebooks/project_so_far.ipynb`    | Walkthrough of the model, fit and Game 6                  |
 | `notebooks/kalshi_comparison.ipynb` | Batch comparison results and conclusions (also as `.pdf`) |
 | `notebooks/lead_lag.ipynb`          | Lead-lag results and conclusions (also as `.pdf`)         |
+| `notebooks/live_lag.ipynb`          | Live feed delay results (also as `.pdf`)                  |
+| `notebooks/backtest_results.ipynb`  | **Final results:** tuning and held-out test (also `.pdf`) |
 | `figures/kalshi_comparison/`        | Charts from each batch run, one folder per run size       |
 | `figures/lead_lag/`                 | Charts from each lead-lag run, one folder per run size    |
+| `figures/results/`                  | Final result charts, numbered in report order             |
+| `data/processed/tuned_params.json`  | The locked settings (committed before the held-out run)   |
 | `testing_docs/`                     | Small demos of the Kalshi and `nba_api` APIs              |
 
 ## Setup
@@ -87,16 +130,20 @@ uv run python src/prototype_game_6.py          # Game 6 chart
 uv run python src/batch_compare.py --n 803     # all games vs Kalshi (cached after the first run)
 uv run python src/lead_lag.py                  # lead-lag on 150 games (needs batch_compare first)
 uv run python src/feed_delay.py                # during live games; then add --summary for the numbers
+uv run python src/backtest_batch.py --download # plays + trades for training and held-out games (~1.5 h, once)
+uv run python src/backtest_batch.py            # the 2x2 comparison on training games
+uv run python src/tune.py                      # tuning on training games (~35 min, parallel); locks the pick
+uv run python src/heldout.py --saved           # show the held-out results (the run itself is done, once)
+uv run python src/fill_anatomy.py              # exploratory: where the losses come from
+uv run python src/results_plots.py             # every final chart into figures/results/
 ```
 
 ## Next steps
 
-- **Feed delay:** log when each play arrives from the live NBA feed during real
-  games. If it is more than about 2 s behind the play, we can't keep up.
-- **Quoting rule:** start from Kalshi's pregame price with $\sigma \approx 22$,
-  a spread floor of about 3 cents, and pull or widen quotes for a few seconds
-  after every score.
-- **Backtest:** simulate fills and PnL against a market maker that follows the
-  mid, then test once on the held-out Feb-Jun 2026 games.
-
-uv run python src/backtest_batch.py --download run this in the morning
+- **Final report** (due 12/15): split sections across the team. Numbers and
+  caveats are in `ProjectSummary.md`.
+- **Future work (not planned for this course):**
+  - quote differently in lopsided games, using the score margin and time left
+  - a faster score feed
+  - Kalshi's WebSocket order book instead of the ~13 s stale REST order book
+  - the proposal items we didn't do (Pinnacle, Polymarket, injury news)

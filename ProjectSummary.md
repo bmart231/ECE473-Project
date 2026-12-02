@@ -1,4 +1,4 @@
-# ECE 473 Project: Full Status Briefing (as of 11/17/2026)
+# ECE 473 Project: Full Status Briefing (as of 12/1/2026)
 
 **Project:** Domain-Specialized Market Making for NBA Prediction Markets
 **Team:** Angel Chang Liu, Arjav Akkole, Bryan Martinez · **Final report due:** 12/15/2026
@@ -22,10 +22,13 @@ free NBA data feed is **~13 s slower** than the market reacts. So we redesigned 
 it quotes around **Kalshi's price**, uses our model only as a small nudge, and protects itself
 from being picked off. It does that by sizing the spread to how much a basket would move the
 price, leaning quotes to unload inventory, and pulling quotes for 15 s after a sudden price
-jump. In a backtest over **792 training games**, this rule beats a standard mid-quoting market
-maker by **$45 per game (±$3.40, 95% CI)**. But it **still loses about $10 per game** in
-absolute terms under our conservative fill assumption. Next: tune the settings on training
-games, then run **one** final test on 582 held-out games (Feb–Jun 2026).
+jump. We tuned its settings on **792 training games** (Apr 2025 – Jan 2026), locked them, and
+ran **one** final test on **580 held-out games** (Feb – Jun 2026). **H3 is supported:** the
+tuned rule beats a standard mid-quoting market maker by **$46.44 per game (95% CI $41.69 to
+$51.20)**, cutting its losses by about 95%. But it **still loses $2.22 ± $0.97 per game** under
+our conservative fill assumption (break-even under the optimistic one). So it's a much better
+market maker than the naive one, but not yet a profitable one. The remaining losses come
+mostly from lopsided games (section 8.3).
 
 ---
 
@@ -59,7 +62,7 @@ games, then run **one** final test on 582 held-out games (Feb–Jun 2026).
   **out-of-sample calibration and profit (PnL)**.
 - **Hypothesis H3 (current wording, from our quoting-rule explainer):** the full quoting rule
   beats the baseline (plain mid-quoting) on **profit after fees** on held-out games, with an
-  interval across games that excludes zero.
+  interval across games that excludes zero. **Result: supported** (section 8.2).
 - **Baseline:** "plain mid-quoting": quote 1¢ either side of the market price, no
   game-state information, no protection after jumps.
 
@@ -188,7 +191,7 @@ quote.
 
 | | Original plan (proposal) | Current design |
 |---|---|---|
-| Quote center | our model's probability | **mostly Kalshi's price**; model weight w = 0.2 |
+| Quote center | our model's probability | **mostly Kalshi's price**; model weight w = 0.4 (tuned; started at 0.2) |
 | Pregame prior | Elo + sportsbook line | **Kalshi's pregame price** (beat Elo) |
 | σ | 19.64 (fitted on results) | **22** (what the market prices) |
 | Defense against news | widen after scoring runs (from our feed) | **detect jumps in Kalshi's own price** (our feed is 13 s late) |
@@ -218,6 +221,10 @@ center 62.8 → h = 3.7 → skew −1.1 → **bid 58¢, ask 66¢**.
 
 **The baseline is the same code** with w = 0, B = 0 (fixed 1¢ half-spread) and the guard off.
 
+**Tuned values (locked 12/1, section 8.2): w = 0.4, B = 0.6, J = 2¢, T = 15 s;** A, Q_max and
+the rest are unchanged. The values in steps 1–4 above are the original starting guesses
+(the "original rule"), which the worked example uses.
+
 ---
 
 ## 8. Backtest (`src/backtest.py`, `src/backtest_batch.py`)
@@ -245,7 +252,10 @@ center 62.8 → h = 3.7 → skew −1.1 → **bid 58¢, ask 66¢**.
 - **Testing:** every function has a unit test, including made-up games with known answers. We
   also deliberately broke the code in 13 ways and confirmed the tests catch each one.
 
-### Results (792 training games, feed delay 12.9 s, per game)
+### 8.1 Before tuning: which parts of the rule matter (792 training games, feed delay 12.9 s, per game)
+
+These are the explainer's starting settings ("full rule" = the **original rule** in the
+results notebook), compared on training games before any tuning.
 
 | Version | Fill rule | Profit ± 95% CI | vs. baseline (paired) | Fills | Markout (¢/contract) | Avg. drawdown |
 |---|---|---|---|---|---|---|
@@ -265,9 +275,9 @@ center 62.8 → h = 3.7 → skew −1.1 → **bid 58¢, ask 66¢**.
 | 3 s | −$6.43 | **+$5.08 ± 0.81** |
 | 12.9 s | −$10.01 | **+$1.75 ± 0.75** |
 
-### What the backtest says
-1. **H3 is supported on training games** (not yet on held-out games): the full rule beats
-   plain mid-quoting by ~$45 per game with a tight interval.
+What this comparison showed (training games, before tuning):
+1. **The original rule beat plain mid-quoting** by ~$45 per game with a tight interval.
+   The out-of-sample test of H3 is in 8.2.
 2. **Spread width matters most.** Sizing the spread by basket sensitivity is worth ~$39 of
    the $45. The jump guard adds ~$4–5. Fixed-width versions do far worse.
 3. **Our model adds value only in proportion to feed speed:** $8.70 per game with an instant
@@ -280,12 +290,89 @@ center 62.8 → h = 3.7 → skew −1.1 → **bid 58¢, ask 66¢**.
    Fills roughly double and markout falls from +1.7¢ to 0¢ (`example_delay_12.9.png` vs
    `example_delay_0.png`).
 
+### 8.2 Tuning, then the one held-out test (H3)
+
+Code: `src/tune.py`, `src/heldout.py`. Full results with every chart:
+`notebooks/backtest_results.ipynb` (and `.pdf`). Plain-language explanation of every
+number: `HeldOut_Results.md`.
+
+**Tuning (training games only, 12/1).**
+- **What was tried:** 568 settings on the 792 training games, at the 12.9 s delay with
+  conservative fills:
+  - w ∈ {0, 0.1, 0.2, 0.4}
+  - B ∈ {0.1 … 0.6, 0.8, 1.0, 1.5}
+  - J ∈ {2, 3, 5}¢
+  - T ∈ {10, 15, 20} s
+  - the model marked stale after a guard-size jump or after any 1¢ move
+- **Why a fill floor:** under conservative fills, *trading less always loses less*. The
+  best settings with no floor fill only ~5 times per game. So the pick was set in advance:
+  **the most profitable setting averaging at least 15 fills per game.**
+- **Locked:** **w = 0.4, B = 0.6, J = 2¢, T = 15 s** (the rest unchanged). It was committed
+  (`eb29e98`) before any held-out game was read.
+- **Training result:** −$0.60 ± $0.84 per game, 15.0 fills per game.
+- **Little sign of overfitting:** the settings rank almost identically on the earlier and
+  later halves of the training games (rank agreement 0.99), and the pick ranks 1st in both.
+- **Spread width (B) matters far more than any other setting.** The guard and the model weight
+  help a little. Marking the model stale after any 1¢ move hurts.
+
+**Held-out test (run once, 12/1, 580 of 582 games, Feb – Jun 2026; 2 had no pregame trade).**
+
+| Conservative fills, 12.9 s delay | Profit / game ± 95% CI | vs. baseline (paired) | vs. original rule | Fills | Markout (¢) |
+|---|---|---|---|---|---|
+| **Tuned rule (locked)** | **−$2.22 ± 0.97** | **+$46.44 ± 4.76** | **+$9.83 ± 1.07** | 17.4 | −0.78 |
+| Original rule | −$12.05 ± 1.16 | +$36.62 ± 4.06 | — | 73.9 | −1.35 |
+| Baseline | −$48.66 ± 4.51 | — | | 265.7 | −1.54 |
+| Tuned rule, optimistic fills | +$0.01 ± 1.01 | +$34.93 ± 4.16 | | 59.6 | +0.29 |
+
+1. **H3 is supported:** the tuned rule beats plain mid-quoting by **$46.44 per game (95% CI
+   $41.69 to $51.20)**, in 91% of games. That removes ~95% of the baseline's losses.
+2. **Not yet profitable:** −$2.22 per game (conservative fills; the interval excludes zero) to
+   +$0.01 (optimistic fills).
+3. **Tuning generalized:** +$9.83 per game over the original settings on held-out games
+   (training: +$9.42). Both rules lost ~$2 more per game than on training games, so the
+   Feb – Jun period (with 80 playoff games) was harder overall, not overfit.
+4. **Feed speed:** the tuned rule makes −$0.02 (instant feed), −$1.77 (3 s) and −$2.22
+   (12.9 s). With an instant feed it breaks even, and its fills are good on average (markout
+   +0.44¢).
+5. **Where it matters:**
+   - Losses grow through the game. The baseline loses $27 per game in Q4 alone, and the
+     tuned rule's Q4 gain is +$25.88, more than half its advantage.
+   - Overtime (22 games): −$3.21 per OT game for the tuned rule, with an interval that
+     includes zero. We kept quoting in OT.
+   - Close games (within 5 in the last 5 min, 230 games): the tuned rule breaks even
+     (−$0.16) while the baseline loses $93. Lopsided games (350): −$3.57.
+
+### 8.3 Exploratory: why lopsided games lose (`src/fill_anatomy.py`)
+
+**An explanation, not a new test.** It uses the same locked settings, and nothing was
+re-tuned.
+
+**Method:** each fill's profit splits exactly into the spread earned, plus the inventory
+result (the price when we traded vs. the settlement), minus fees.
+
+**Findings (the same in training and held-out games):**
+- **Lopsided games earn a thinner spread.** It's 1.9¢ vs 3.4¢ per contract, because a basket
+  barely moves the price there.
+- **They lose more on inventory:** −5.0¢ vs −3.0¢ per contract.
+- **Most of the loss is from fills against the previous 2-minute trend:** −$2.32 of the
+  −$3.57 per game (held-out). The *same kind* of fill makes **+$1.15 per game in close
+  games**, where prices tend to bounce back. In blowouts, moves keep going.
+
+**For a future version:** tell the two situations apart during the game (e.g. score margin
+and time left) rather than using a blanket trend filter. That is untested. It would need new
+tuning on training games and a new held-out period.
+
 ---
 
 ## 9. Caveats and limitations (should be stated honestly in slides)
 
-- **Training-set results only.** The held-out run hasn't happened. Tuning will also be on
-  training games, so held-out numbers may be worse.
+- **One held-out period.** The held-out test was run once on Feb – Jun 2026, as planned. It
+  includes playoffs, and the baseline did better on it than on training games. Paired
+  (same-game) comparisons handle this; absolute profit levels compare less well across
+  periods.
+- **The 15-fill floor set how actively the bot trades.** The tuning search kept pushing
+  toward trading as little as allowed. A different floor would trade off activity and
+  profit differently.
 - **Fill realism:** we don't know our place in Kalshi's order queue. The conservative rule is
   pessimistic: trades *through* our price are exactly the ones where the price is moving
   against us. The optimistic rule is generous. The truth is in between.
@@ -294,7 +381,10 @@ center 62.8 → h = 3.7 → skew −1.1 → **bid 58¢, ask 66¢**.
 - **We ignore our own market impact,** and assume Kalshi's maker fee always applies.
 - **The feed delay (12.9 s) comes from one night (8 games).** The lead-lag (+3.1 s) and that
   night's −0.4 s differ in method and sample. The conclusion (we are far slower) holds either way.
-- **The model in overtime** is weak (42 games). The rule currently quotes in OT.
+- **The model in overtime** is weak (42 games). We decided to keep quoting in OT. On held-out
+  games OT cost −$3.21 per OT game (22 games, interval includes zero).
+- **Close vs. lopsided** is defined using how the game ended. It's a way to report results;
+  a live bot couldn't know it in advance.
 - **The proposal's motivation paragraph mentions weather markets.** That's a leftover from an
   earlier draft; the project is NBA only.
 
@@ -315,8 +405,8 @@ center 62.8 → h = 3.7 → skew −1.1 → **bid 58¢, ask 66¢**.
 | Polymarket data | ❌ not used |
 | Injury reports / news windows | ❌ not done |
 | Logistic-regression benchmark (Yeh et al.) | ❌ not done |
-| Results split into calm vs. volatile windows / final minutes | ⏳ data is there (per-fill seconds); not reported yet |
-| Out-of-sample (held-out) test | ⏳ all 582 games downloaded; run once after tuning |
+| Results split into calm vs. volatile windows / final minutes | ✅ done as by-quarter and close vs. lopsided splits (section 8.2) |
+| Out-of-sample (held-out) test | ✅ done once, 580 games; H3 supported (section 8.2) |
 
 Teammates' (Angel's, Arjav's) separate work may not be fully reflected here; this briefing
 covers the shared repository.
@@ -328,16 +418,36 @@ covers the shared repository.
 | By | Step |
 |---|---|
 | 11/17 | ✅ Held-out download finished: all 582 games (the NBA feed throttles after ~700 requests, so it took a rerun) |
-| 11/27 | **Tune on training games only, 12.9 s delay:** B ∈ 0.1–0.6+ (try wider to reach break-even), w ∈ {0, 0.1, 0.2, 0.4}, J ∈ {2, 3, 5}¢, T ∈ {10, 15, 20} s; test marking the model stale after *any* score change (not just ≥3¢ jumps); then lock the settings |
-| 12/1 | **Held-out test, run once:** locked settings vs. baseline on Feb–Jun 2026 |
-| 12/1–12/15 | Results notebook, charts, written report; split results by quarter and close vs. lopsided games |
+| 12/1 | ✅ **Tuned** on training games (568 settings, 15-fill floor) and **locked** w = 0.4, B = 0.6, J = 2¢, T = 15 s |
+| 12/1 | ✅ **Held-out test, run once:** H3 supported (+$46.44 per game vs. baseline) |
+| 12/1 | ✅ Results notebook and figures (`notebooks/backtest_results.ipynb`, `figures/results/`); by-quarter and close vs. lopsided splits; exploratory lopsided-game analysis |
+| 12/2–12/12 | **Write the final report** (split sections across the team) |
+| 12/12–12/15 | Edit, check numbers against this document, submit |
 
-**Open questions:** quote in overtime or not; report the conservative fill rule as the
-headline (proposed: yes, with optimistic as an upper bound); who owns which remaining pieces.
+**Decided:**
+- Keep quoting in overtime.
+- Report conservative fills as the headline, with optimistic fills as the upper bound.
+
+**Still open:** who owns which report sections.
 
 ---
 
 ## 12. Figures available for slides
+
+**Final results** (`figures/results/`, made by `src/results_plots.py`; all in the results notebook):
+
+| File | Shows |
+|---|---|
+| `1_heldout_headline.png` | **main result:** held-out profit per game, tuned vs. original vs. baseline |
+| `2_gains_train_vs_heldout.png` | the paired gains on training vs. held-out games (they held up) |
+| `3_feed_delay.png` | profit vs. feed delay: an instant feed is worth ~$2 per game |
+| `4_by_quarter.png` | profit by quarter and in overtime |
+| `5_close_vs_lopsided.png` | close vs. lopsided games |
+| `6_tuning_knobs.png` | each tuning setting's effect (spread width dominates) |
+| `7_fill_floor.png` | all 568 settings: fills vs. profit, and the 15-fill floor |
+| `8_trend_exploratory.png` | exploratory: fills against the trend pay in close games and lose in blowouts |
+
+**Earlier stages:**
 
 | File | Shows |
 |---|---|
@@ -358,11 +468,16 @@ headline (proposed: yes, with optimistic as an upper bound); who owns which rema
 ## 13. Reviewer checklist: things slides often get wrong
 
 - ❌ "Our model beats Kalshi" → ✅ it **ties** (+0.0003 ± 0.0037 log loss).
-- ❌ "The market maker is profitable" → ✅ it **beats the baseline by ~$45 per game** but
-  **loses ~$10 per game** (conservative fills) on training games.
-- ❌ "Tested out of sample" → ✅ the backtest so far is on **training games**; the held-out
-  run is still to come.
-- ❌ Quoting around our model → ✅ quoting around **Kalshi's price**, model weight 0.2.
+- ❌ "The market maker is profitable" → ✅ on held-out games it **beats the baseline by
+  $46 per game** but **loses $2.22 per game** (conservative fills; break-even with
+  optimistic fills).
+- ❌ Training-game numbers presented as the final result → ✅ the headline is the **held-out**
+  test (580 games); the training numbers (−$10 / +$45 before tuning, −$0.60 after) are not the
+  final result.
+- ❌ "We fixed the lopsided-game losses" → ✅ that analysis is **exploratory**; no fix was
+  tested.
+- ❌ Quoting around our model → ✅ quoting around **Kalshi's price**, model weight 0.4
+  (tuned; 0.2 originally).
 - ❌ σ = 19.64 in the quoting rule → ✅ the rule uses **σ = 22** (what the market prices);
   19.64 is the fit to game results.
 - ❌ Numbers without uncertainty or sample sizes → ✅ give ± 95% CI and the number of games.
