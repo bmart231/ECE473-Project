@@ -1,0 +1,31 @@
+{
+  "params": {
+    "w": 0.4,
+    "a": 0.5,
+    "b": 0.6,
+    "h_min": 1.0,
+    "q_max": 100,
+    "jump": 2.0,
+    "lookback": 2,
+    "cooldown": 15.0,
+    "edge": 3.0,
+    "size": 10,
+    "sigma": 22.0,
+    "stale_jump": null
+  },
+  "setting": "w=0.4 b=0.6 J=2 T=15 stale=J",
+  "chosen_by": "highest mean profit per game with at least 15 fills per game, strict fills, feed delay 12.9 s, training games only",
+  "min_fills": 15,
+  "locked_on": "2026-12-01",
+  "train": {
+    "games": 792.0,
+    "pnl": -0.5952904040404041,
+    "pnl_ci95": 0.8383627782289292,
+    "vs_default": 9.41895202020202,
+    "vs_default_ci95": 0.8694174528581864,
+    "vs_baseline": 54.73266414141414,
+    "vs_baseline_ci95": 3.8695300605268845,
+    "fills": 15.006313131313131,
+    "markout_cents": -0.7209885452253503
+  }
+}
