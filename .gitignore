@@ -22,3 +22,8 @@ data/processed/cache/
 
 # run logs (backtest downloads etc.)
 data/processed/logs/
+
+# explainer video: Manim working files, data caches, rendered output
+video/media/
+video/cache/
+video/out/

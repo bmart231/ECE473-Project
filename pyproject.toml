@@ -21,3 +21,7 @@ dependencies = [
 dev = [
     "ipykernel>=7.4.0",
 ]
+video = [
+    "imageio-ffmpeg>=0.5",
+    "manim==0.22.1",
+]
