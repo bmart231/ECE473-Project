@@ -1,0 +1,83 @@
+unit tests (answer_key): all 8 pass
+  train: 100/803 games (0 failed)
+  train: 200/803 games (2 failed)
+  train: 300/803 games (3 failed)
+  train: 400/803 games (3 failed)
+  train: 500/803 games (3 failed)
+  train: 600/803 games (4 failed)
+  train: 700/803 games (4 failed)
+  train: 800/803 games (11 failed)
+  train: 803/803 games (11 failed)
+check: our model reproduces the tuning sweep on all 792 games (max diff 0)
+All runs (train games):
+
+| forecast | horizon | delay | rule | games | pnl | pnl_ci95 | fills | contracts | per_contract | markout |
+|---|---|---|---|---|---|---|---|---|---|---|
+| our model |  | 12.90 | strict | 792 | -0.60 | 0.84 | 15.01 | 138.22 | -0.43 | -0.72 |
+| our model |  | 3.00 | strict | 792 | 0.03 | 0.80 | 10.47 | 97.55 | 0.03 | -0.36 |
+| our model |  | 0.00 | strict | 792 | 1.25 | 0.77 | 7.33 | 67.71 | 1.85 | 0.86 |
+| no forecast |  | 12.90 | strict | 792 | -1.56 | 0.52 | 11.60 | 106.67 | -1.46 | -0.86 |
+| no forecast |  | 3.00 | strict | 792 | -1.46 | 0.51 | 11.37 | 104.60 | -1.40 | -0.84 |
+| no forecast |  | 0.00 | strict | 792 | -1.39 | 0.50 | 11.23 | 103.21 | -1.35 | -0.79 |
+| answer key | 10.00 | 12.90 | strict | 792 | -1.74 | 0.53 | 12.72 | 117.29 | -1.49 | -0.90 |
+| answer key | 10.00 | 3.00 | strict | 792 | -0.73 | 0.49 | 6.72 | 63.10 | -1.16 | -0.76 |
+| answer key | 10.00 | 0.00 | strict | 792 | 0.37 | 0.38 | 3.99 | 37.63 | 0.98 | 0.63 |
+| answer key | 20.00 | 12.90 | strict | 792 | -1.51 | 0.55 | 9.97 | 92.52 | -1.63 | -1.03 |
+| answer key | 20.00 | 3.00 | strict | 792 | -0.73 | 0.48 | 7.22 | 67.51 | -1.08 | -0.50 |
+| answer key | 20.00 | 0.00 | strict | 792 | 0.45 | 0.39 | 4.47 | 41.88 | 1.07 | 0.94 |
+| answer key | 30.00 | 12.90 | strict | 792 | -1.49 | 0.54 | 10.41 | 96.48 | -1.55 | -0.84 |
+| answer key | 30.00 | 3.00 | strict | 792 | -0.66 | 0.48 | 7.46 | 69.69 | -0.94 | -0.29 |
+| answer key | 30.00 | 0.00 | strict | 792 | 0.48 | 0.39 | 4.70 | 43.97 | 1.09 | 1.27 |
+| answer key, trusted | 20.00 | 12.90 | strict | 792 | -2.59 | 0.61 | 14.72 | 135.66 | -1.91 | -1.37 |
+| answer key, trusted | 20.00 | 3.00 | strict | 792 | -0.54 | 0.52 | 8.83 | 82.45 | -0.65 | 0.17 |
+| answer key, trusted | 20.00 | 0.00 | strict | 792 | 1.29 | 0.49 | 5.90 | 54.73 | 2.37 | 2.45 |
+| our model |  | 12.90 | touch | 792 | 2.13 | 0.91 | 48.76 | 440.69 | 0.48 | 0.37 |
+| our model |  | 3.00 | touch | 792 | 3.15 | 0.92 | 37.76 | 342.56 | 0.92 | 0.73 |
+| our model |  | 0.00 | touch | 792 | 5.04 | 0.96 | 32.27 | 290.90 | 1.73 | 1.37 |
+| no forecast |  | 12.90 | touch | 792 | -0.49 | 0.58 | 41.90 | 379.45 | -0.13 | 0.21 |
+| no forecast |  | 3.00 | touch | 792 | -0.49 | 0.57 | 41.52 | 375.96 | -0.13 | 0.21 |
+| no forecast |  | 0.00 | touch | 792 | -0.44 | 0.57 | 41.28 | 373.72 | -0.12 | 0.23 |
+| answer key | 10.00 | 12.90 | touch | 792 | -0.94 | 0.58 | 45.01 | 407.57 | -0.23 | 0.13 |
+| answer key | 10.00 | 3.00 | touch | 792 | -0.07 | 0.57 | 24.86 | 227.18 | -0.03 | 0.25 |
+| answer key | 10.00 | 0.00 | touch | 792 | 1.35 | 0.51 | 20.67 | 187.95 | 0.72 | 0.95 |
+| answer key | 20.00 | 12.90 | touch | 792 | -1.19 | 0.61 | 33.53 | 305.24 | -0.39 | 0.02 |
+| answer key | 20.00 | 3.00 | touch | 792 | 0.63 | 0.55 | 28.20 | 256.46 | 0.25 | 0.54 |
+| answer key | 20.00 | 0.00 | touch | 792 | 2.23 | 0.51 | 23.32 | 211.27 | 1.05 | 1.23 |
+| answer key | 30.00 | 12.90 | touch | 792 | -0.62 | 0.59 | 36.45 | 331.01 | -0.19 | 0.24 |
+| answer key | 30.00 | 3.00 | touch | 792 | 1.15 | 0.56 | 29.97 | 272.38 | 0.42 | 0.77 |
+| answer key | 30.00 | 0.00 | touch | 792 | 2.73 | 0.53 | 25.10 | 227.48 | 1.20 | 1.50 |
+| answer key, trusted | 20.00 | 12.90 | touch | 792 | -2.16 | 0.63 | 45.71 | 417.21 | -0.52 | -0.13 |
+| answer key, trusted | 20.00 | 3.00 | touch | 792 | 3.17 | 0.58 | 38.84 | 354.70 | 0.89 | 1.30 |
+| answer key, trusted | 20.00 | 0.00 | touch | 792 | 6.27 | 0.67 | 35.74 | 325.14 | 1.93 | 2.31 |
+
+Paired differences, strict fills, $ per game (key horizon 20 s):
+
+| rule | comparison | games | diff | ci95 |
+|---|---|---|---|---|
+| strict | our model: 0 s - 12.9 s | 792 | 1.85 | 0.51 |
+| strict | answer key: 0 s - 12.9 s | 792 | 1.96 | 0.49 |
+| strict | answer key - our model, 0 s | 792 | -0.80 | 0.75 |
+| strict | answer key - our model, 3 s | 792 | -0.77 | 0.75 |
+| strict | answer key - our model, 12.9 s | 792 | -0.91 | 0.80 |
+| strict | our model - no forecast, 0 s | 792 | 2.64 | 0.82 |
+| strict | answer key - no forecast, 0 s | 792 | 1.84 | 0.45 |
+| strict | our model - no forecast, 3 s | 792 | 1.49 | 0.77 |
+| strict | answer key - no forecast, 3 s | 792 | 0.73 | 0.32 |
+| strict | our model - no forecast, 12.9 s | 792 | 0.96 | 0.79 |
+| strict | answer key - no forecast, 12.9 s | 792 | 0.05 | 0.28 |
+
+Paired differences, touch fills, $ per game (key horizon 20 s):
+
+| rule | comparison | games | diff | ci95 |
+|---|---|---|---|---|
+| touch | our model: 0 s - 12.9 s | 792 | 2.91 | 0.51 |
+| touch | answer key: 0 s - 12.9 s | 792 | 3.42 | 0.50 |
+| touch | answer key - our model, 0 s | 792 | -2.81 | 0.88 |
+| touch | answer key - our model, 3 s | 792 | -2.52 | 0.86 |
+| touch | answer key - our model, 12.9 s | 792 | -3.32 | 0.87 |
+| touch | our model - no forecast, 0 s | 792 | 5.48 | 1.00 |
+| touch | answer key - no forecast, 0 s | 792 | 2.67 | 0.46 |
+| touch | our model - no forecast, 3 s | 792 | 3.64 | 0.90 |
+| touch | answer key - no forecast, 3 s | 792 | 1.12 | 0.36 |
+| touch | our model - no forecast, 12.9 s | 792 | 2.62 | 0.88 |
+| touch | answer key - no forecast, 12.9 s | 792 | -0.70 | 0.34 |

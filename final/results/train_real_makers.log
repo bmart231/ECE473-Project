@@ -1,0 +1,23 @@
+unit tests (real_makers): all 7 pass
+  train: 100/803 games (0 failed)
+  train: 200/803 games (2 failed)
+  train: 300/803 games (3 failed)
+  train: 400/803 games (3 failed)
+  train: 500/803 games (3 failed)
+  train: 600/803 games (4 failed)
+  train: 700/803 games (4 failed)
+  train: 800/803 games (11 failed)
+  train: 803/803 games (11 failed)
+| who | games | contracts_per_game | share | per_contract | low | high | before_fees | markout | markout_low | markout_high | vs_makers | vs_low | vs_high | markout_vs_makers | mvs_low | mvs_high |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| real makers: quoted | 792 | 2165621.60 |  | -0.59 | -2.20 | 0.98 | -0.29 | 0.00 | -0.04 | 0.04 |  |  |  |  |  |  |
+| real makers: all | 792 | 2288368.18 |  | -0.54 | -2.06 | 0.95 | -0.25 | 0.00 | -0.04 | 0.04 |  |  |  |  |  |  |
+| real makers: quoted, 0-3 s | 792 | 196783.91 | 0.09 | -2.44 | -3.74 | -1.18 | -2.13 | -1.42 | -1.54 | -1.30 |  |  |  |  |  |  |
+| real makers: quoted, 3-13 s | 792 | 296000.39 | 0.14 | -0.46 | -2.11 | 1.25 | -0.16 | 0.21 | 0.11 | 0.30 |  |  |  |  |  |  |
+| real makers: quoted, 13-30 s | 792 | 414675.39 | 0.19 | -0.78 | -2.36 | 0.79 | -0.48 | 0.02 | -0.05 | 0.09 |  |  |  |  |  |  |
+| real makers: quoted, 30 s+ | 792 | 1254201.10 | 0.58 | -0.26 | -1.99 | 1.47 | 0.05 | 0.17 | 0.12 | 0.21 |  |  |  |  |  |  |
+| real makers: quoted, no score yet | 792 | 3960.81 | 0.00 | -3.85 | -9.87 | 2.80 | -3.48 | -0.14 | -0.51 | 0.23 |  |  |  |  |  |  |
+| ours: locked, 12.9 s, strict | 792 | 138.22 |  | -0.43 | -1.01 | 0.18 | -0.05 | -0.72 | -0.90 | -0.56 | 0.16 | -1.56 | 2.00 | -0.72 | -0.90 | -0.56 |
+| ours: locked, 12.9 s, touch | 792 | 440.69 |  | 0.48 | 0.28 | 0.69 | 0.80 | 0.37 | 0.30 | 0.45 | 1.07 | -0.51 | 2.71 | 0.37 | 0.29 | 0.45 |
+| ours: baseline, 12.9 s, strict | 792 | 2691.00 |  | -2.06 | -2.12 | -1.99 | -1.66 | -1.65 | -1.72 | -1.58 | -1.47 | -3.05 | 0.17 | -1.65 | -1.72 | -1.57 |
+| ours: baseline, 12.9 s, touch | 792 | 7748.87 |  | -0.56 | -0.60 | -0.53 | -0.19 | -0.18 | -0.22 | -0.15 | 0.03 | -1.54 | 1.65 | -0.18 | -0.23 | -0.14 |

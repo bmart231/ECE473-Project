@@ -1,0 +1,50 @@
+{
+  "ran_at": "2026-12-11T02:56:39",
+  "split": "train",
+  "games": 792,
+  "failed": 11,
+  "failures": {
+    "ValueError: no Kalshi trade before tip-off": 11
+  },
+  "code_sha256": {
+    "final/answer_key.py": "fcf0909795b5bf6584b1be6f78c63528358512ac92c4532f2201a95d91d62a57",
+    "final/common.py": "e7fd93beef460b05dc5930498dc4c6df56229bf389d024547b1dfb4d87143a93",
+    "final/fixed_spread.py": "9a737507f24ed9b90dc229b3b56f7f046da88769a9463fff5134dd4f03f31146",
+    "final/real_makers.py": "4807beaaa71469db320c77b5d087abc6034a7be833854c65169395fae6e72dd2",
+    "src/backtest.py": "eaf1b593c03cb2efb4af2007b651ab1abbf387595dbc50001007db928b3d97a5",
+    "src/backtest_batch.py": "c3c3333588e6aeb75c61e53fb9da63c248c5e64b7f08724448b60b2964b0253b",
+    "src/backtest_plots.py": "a9bc2e56ac11e3e150e45136c7490d8f90e50924788015de486dc8de8d08f2e8",
+    "src/batch_compare.py": "bd939b802ec23716125b1a627242bdb05f88a48ebf6734443bb076ccd3298715",
+    "src/compare_plots.py": "abb456a585fd13e27f809362745930df9f71eadb00da7fe0cd83614089f81382",
+    "src/download_pbp.py": "d13fdfeb89197a2ec6b40178c86b1e4afaf30540b39ebc9853e670f3318dcbbb",
+    "src/downloads.py": "acc21d3ba9ceef20baef4dc33515bb9a1de2704a00e69f8de6b2634b6795502d",
+    "src/feed_delay.py": "fd70f3a50417ff4b3ef392e689f4c955fc15176a66f5c95eb8ac4be0c89aaddb",
+    "src/fill_anatomy.py": "5f92293b08ad95a3f3f64780402795fb8ce6ffc3eec79d93ee6d5b7c539f97e0",
+    "src/fit_sigma.py": "1343ca2dba6fc679e746f029b6d54c7861557e582e9d1608e40ab8a8418c8953",
+    "src/heldout.py": "c75bd33cc1e32a850ddb18510f7aa08050c4f39e68bb69d7861170db590d0430",
+    "src/lead_lag.py": "bed37355dbe55fc3e75342d4010d4b80612449a0c61c4b79f79a1e498da5c2b1",
+    "src/lead_lag_plots.py": "fef8010151c3b782b81e89ae916d774dd3abe171d34c098d2e210d3b38fc15bd",
+    "src/live_lag.py": "0cd44b10bec583fd22624958b05afa2748630c50003f10c79d78dba43e2409bc",
+    "src/live_prototype.py": "4b65dfb0754529335383e6685bd64e9de468c70e7fc042ae733460da881fda70",
+    "src/play_by_play.py": "0552d132f8108a03ceabbfb90f4cc928667aba3b833cb1d7f3079eb7ed60160f",
+    "src/prior.py": "ce66290f866f6904e04d626748df7f2e333df815b17591065ec8075e09febe0a",
+    "src/prototype_game_6.py": "b1d64eac109bcce69b9437a4188e26b55b500645c4f7516610b0387f3c11dbee",
+    "src/quoting.py": "49f9a216314883224da1b39b3e9c6a56799dfb00a2985f423027fcab3bafaf35",
+    "src/results_plots.py": "d848d49f128e4052dfb996ee0489c6f10987fb71bc8f38bdfb41a51f408b3b81",
+    "src/stern.py": "e192a2ec4361b0bd803f1287f2661a7d51e95b00a12e277586050365ea2f5aad",
+    "src/tune.py": "479c32d704ab3a1fb9d2046528d332c4de4c3f235d6a7b79a305aa746d58b846",
+    "data/processed/tuned_params.json": "d00be1bcd3b6b97ea81f07e6c8e50f30f860ef26aa4054f003afcf67cb293008"
+  },
+  "horizon": 20.0,
+  "horizons": [
+    10.0,
+    20.0,
+    30.0
+  ],
+  "lead": 5.0,
+  "delays": [
+    0.0,
+    3.0,
+    12.9
+  ]
+}
