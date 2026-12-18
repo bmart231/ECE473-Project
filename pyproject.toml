@@ -22,6 +22,9 @@ dev = [
     "ipykernel>=7.4.0",
 ]
 video = [
+    "huggingface-hub>=2.8.0",
     "imageio-ffmpeg>=0.5",
+    "kokoro-onnx>=0.6.1",
     "manim==0.22.1",
+    "soundfile>=0.14.0",
 ]
