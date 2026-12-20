@@ -27,3 +27,6 @@ data/processed/logs/
 video/media/
 video/cache/
 video/out/
+
+# claude-mem auto-generated context
+AGENTS.md
