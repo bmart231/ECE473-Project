@@ -16,11 +16,38 @@ mid, on profit after fees, on games it has never seen?
 **$46.44 per game (95% CI $41.69–$51.20)**. But it still loses **$2.22 per
 game** under our conservative fill assumption, so it isn't profitable yet.
 
-**Start here:**
+**Pivot** Given that we weren't able to out predict and get late feed, we
+shifted towards quoting and centering a good mid price.
 
-- `ProjectSummary.md`: the whole project in one document.
-- `notebooks/backtest_results.ipynb` (also `.pdf`): final results and charts.
-- `HeldOut_Results.md`: what every held-out number means.
+### For references
+
+1. **Jupyter notebooks:** more in-depth explanations of the data and charts.
+   Each one is also saved as a `.pdf`, so you can read it without running
+   anything. In the order the project happened:
+   - `notebooks/project_so_far.ipynb`: the Stern random-walk model, the Elo
+     prior, fitting $\sigma$, and the first market test (2025 Finals Game 6).
+     **How we used the random walk.**
+   - `notebooks/kalshi_comparison.ipynb`: our model vs Kalshi on 799 games: who
+     predicts better, calibration, and what $\sigma$ the market acts like it
+     uses.
+   - `notebooks/lead_lag.ipynb`: does Kalshi move before or after the NBA feed's
+     timestamp for a play?
+   - `notebooks/live_lag.ipynb`: how late the free NBA feed delivers plays
+     during live games (~13 s).
+   - `notebooks/backtest_results.ipynb`: tuning the quoting rule and the
+     one-time held-out test (H3).
+   - `final/RESULTS.ipynb`: the follow-up to the TA's feedback: real Kalshi
+     traders, a tuned standard market maker, and forecast accuracy vs feed
+     delay.
+2. **Written explainers:**
+   - `ProjectExplainer.pdf`: a plain-language walkthrough of the project.
+   - `quoting_rule.md`, `QuotingRule_Explainer.pdf`,
+     `QuotingRule_Parameters.pdf`: the quoting rule and what each setting does.
+   - `sigma_results.md`: the $\sigma$ fit and calibration.
+   - `RealMarketBaseline_Explainer.pdf`: how we compare against the real market
+     makers on Kalshi.
+   - `final/RESULTS.md` and `final/DYNAMIC_SUMMARY.md`: the final results, and
+     the test of dynamic spreads.
 
 Full proposal $\rightarrow$ `ECE473_Project.pdf`. Running log of results and
 decisions: `ProgressLog.md`.
