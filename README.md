@@ -13,10 +13,11 @@ off. The question (H3): does it beat a market maker that just follows the market
 mid, on profit after fees, on games it has never seen?
 
 **Result (12/1/2026):** yes. On 580 held-out games it beat plain mid-quoting by
-**$46.44 per game (95% CI $41.69–$51.20)**. But it still loses **$2.22 per game**
-under our conservative fill assumption, so it isn't profitable yet.
+**$46.44 per game (95% CI $41.69–$51.20)**. But it still loses **$2.22 per
+game** under our conservative fill assumption, so it isn't profitable yet.
 
 **Start here:**
+
 - `ProjectSummary.md`: the whole project in one document.
 - `notebooks/backtest_results.ipynb` (also `.pdf`): final results and charts.
 - `HeldOut_Results.md`: what every held-out number means.
@@ -70,13 +71,13 @@ decisions: `ProgressLog.md`.
   price.
 - **Backtest, tuning and the held-out test**
   (`notebooks/backtest_results.ipynb`, `HeldOut_Results.md`):
-  - **Tuning:** 568 settings on 792 training games. Locked w = 0.4, B = 0.6,
-    J = 2¢, T = 15 s: the most profitable setting with at least 15 fills per game.
+  - **Tuning:** 568 settings on 792 training games. Locked w = 0.4, B = 0.6, J =
+    2¢, T = 15 s: the most profitable setting with at least 15 fills per game.
   - **Held-out test, run once on 580 games:** the tuned rule beats plain
     mid-quoting by **$46.44 per game** (H3 supported) but loses $2.22 per game
     itself. Tuning added $9.83 per game over the original settings on new games.
-  - **Where it helps:** an instant feed would bring it to break-even. Its advantage
-    is concentrated in Q4 and in close games.
+  - **Where it helps:** an instant feed would bring it to break-even. Its
+    advantage is concentrated in Q4 and in close games.
   - **Exploratory:** the remaining losses come from lopsided games, from fills
     against the price's 2-minute trend.
 
@@ -140,10 +141,9 @@ uv run python src/results_plots.py             # every final chart into figures/
 
 ## Next steps
 
-- **Final report** (due 12/15): split sections across the team. Numbers and
-  caveats are in `ProjectSummary.md`.
-- **Future work (not planned for this course):**
+- **Future work (for work beyond this course):**
   - quote differently in lopsided games, using the score margin and time left
   - a faster score feed
   - Kalshi's WebSocket order book instead of the ~13 s stale REST order book
-  - the proposal items we didn't do (Pinnacle, Polymarket, injury news)
+  - external factors we didn't go into further detail for this project
+    (Pinnacle, Polymarket, injury news)
